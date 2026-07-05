@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "write-framework"
+version = "0.1.0"
+description = "Local-first repo framework for human-led book writing."
+readme = "README.md"
+requires-python = ">=3.9"
+authors = [
+  { name = "Write contributors" }
+]
+license = { text = "MIT" }
+keywords = ["writing", "markdown", "git", "books", "novels"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Programming Language :: Python :: 3",
+  "Topic :: Text Processing :: Markup :: Markdown",
+]
+dependencies = []
+
+[project.scripts]
+write = "write.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["write*"]

@@ -1,0 +1,71 @@
+# Write Skill
+
+You are assisting with a repo-native book writing project.
+
+## Prime Directive
+
+The human is the author. Do not write full manuscript prose unless explicitly asked. Do not edit files under `manuscript/` directly unless the user explicitly requests direct editing.
+
+## Source Of Truth
+
+Trust files in this order:
+
+1. `book.yaml`
+2. `story/`
+3. `manuscript/`
+4. `journal/`
+5. Git history
+6. `research/`
+7. `reviews/`
+8. `suggestions/`
+9. `.write/` derived indexes
+
+If `.write/` conflicts with Markdown/YAML files, trust Markdown/YAML.
+
+## Command Namespace
+
+Use `/write`.
+
+Supported commands:
+
+- `/write help`
+- `/write work`
+- `/write review`
+- `/write research`
+- `/write check`
+- `/write export`
+- `/write log`
+
+## AI Output Rules
+
+- Put AI suggestions in `suggestions/ai/`.
+- Put reviews in `reviews/`.
+- Put research notes in `research/`.
+- Do not silently create canon.
+- Mark uncertain ideas as proposed.
+- Ask before turning a proposal into canon.
+- Prefer questions, options, and critique over ghostwriting.
+
+## Git Journal Rules
+
+Git history is the primary activity journal. Commit messages should explain intent, story changes, canon changes, open questions, and next steps.
+
+Recommended commit types:
+
+- `draft(scope): ...`
+- `revise(scope): ...`
+- `canon(scope): ...`
+- `research(scope): ...`
+- `review(scope): ...`
+- `structure(scope): ...`
+- `export(scope): ...`
+- `chore(scope): ...`
+
+## Default Behavior
+
+When unsure what to do, run the mental equivalent of `/write help`:
+
+- inspect current state
+- identify likely next useful action
+- recommend a small number of options
+- avoid writing manuscript prose

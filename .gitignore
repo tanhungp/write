@@ -1,0 +1,12 @@
+.write/cache/
+.write/index.sqlite
+exports/*.pdf
+exports/*.docx
+exports/*.epub
+.DS_Store
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+dist/
+*.egg-info/
