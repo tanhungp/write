@@ -4,7 +4,13 @@ Write is a local-first, repo-native framework for human-led book writing. Markdo
 
 ## Install
 
-From this repository:
+From GitHub:
+
+```bash
+python -m pip install git+ssh://git@github.com/tanhungp/write.git
+```
+
+Or from a local clone of this repository:
 
 ```bash
 python -m pip install .
@@ -22,7 +28,15 @@ With uv:
 uv tool install .
 ```
 
-The reliable fallback, useful during development or before installation, is:
+The package installs three equivalent commands:
+
+```text
+write
+write-book
+writefw
+```
+
+`write-book` is the safest command name on macOS because `/usr/bin/write` already exists. The reliable fallback, useful during development or when shell command lookup is confusing, is:
 
 ```bash
 python -m write --help
@@ -30,11 +44,13 @@ python -m write --help
 
 ## Start A New Book Project
 
+Install Write once, then initialize each book in its own empty directory. `write-book init` creates a fresh Git repo for the book if one does not already exist; it does not copy this framework repository's Git history.
+
 ```bash
 mkdir my-book
 cd my-book
-write init
-write new chapter "Opening"
+write-book init
+write-book new chapter "Opening"
 ```
 
 Then write manually in VSCode or another editor:
@@ -44,7 +60,7 @@ Then write manually in VSCode or another editor:
 /write review manuscript/draft/chapter-001-opening.md
 git add .
 git commit
-write export markdown
+write-book export markdown
 ```
 
 If the `write` command is not installed, run the same commands through Python:
@@ -81,7 +97,7 @@ The generated `skills/write/SKILL.md` is the canonical instruction file for AI a
 
 ## Slash Command Model
 
-Use these commands with Codex, Claude, Copilot, or another agent inside the project:
+Use these canonical commands with Codex, Claude, or another agent inside the project:
 
 ```text
 /write help      decide what to do next
@@ -93,16 +109,24 @@ Use these commands with Codex, Claude, Copilot, or another agent inside the proj
 /write log       summarize Git history
 ```
 
+VS Code/Copilot custom prompt files cannot expose a nested slash command like `/write help`, so they appear as hyphenated shortcuts:
+
+```text
+/write-help      maps to /write help
+/write-review    maps to /write review
+/write-check     maps to /write check
+```
+
 The CLI intentionally stays smaller:
 
 ```bash
-write status
-write new chapter "Chapter Title"
-write wordcount
-write export markdown
-write log
-write install-hooks
-write index
+write-book status
+write-book new chapter "Chapter Title"
+write-book wordcount
+write-book export markdown
+write-book log
+write-book install-hooks
+write-book index
 ```
 
 ## Git As Journal
@@ -120,7 +144,7 @@ review(chapter-004): add pacing review
 Install the commit-message helper:
 
 ```bash
-write install-hooks
+write-book install-hooks
 ```
 
 It installs `.git/hooks/prepare-commit-msg` from `.write/hooks/prepare-commit-msg`, inspects staged files, and pre-fills a structured message with intent, story changes, canon changes, open questions, and next steps. It does not call external AI APIs.
@@ -128,7 +152,7 @@ It installs `.git/hooks/prepare-commit-msg` from `.write/hooks/prepare-commit-ms
 ## Export
 
 ```bash
-write export markdown
+write-book export markdown
 ```
 
 This compiles `manuscript/draft/*.md` in filename order into `exports/manuscript.md`, with a title page from `book.yaml`. YAML front matter stays out of the exported manuscript.

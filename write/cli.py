@@ -88,6 +88,14 @@ Supported commands:
 - `/write export`
 - `/write log`
 
+## VS Code/Copilot Prompt Shortcuts
+
+GitHub Copilot prompt files in `.github/prompts/` are exposed by filename, so they use hyphenated shortcuts:
+
+- `/write-help` maps to `/write help`
+- `/write-review` maps to `/write review`
+- `/write-check` maps to `/write check`
+
 ## AI Output Rules
 
 - Put AI suggestions in `suggestions/ai/`.
@@ -158,6 +166,8 @@ COPILOT_INSTRUCTIONS = """This repository uses the Write framework for human-led
 
 Before assisting, read `skills/write/SKILL.md`.
 
+Canonical Write commands use `/write help`, `/write review`, and `/write check`. The prompt shortcuts exposed by `.github/prompts/` appear as `/write-help`, `/write-review`, and `/write-check`.
+
 Do not generate full manuscript prose unless explicitly asked. Prefer planning, review, research, continuity checking, and export support. Keep AI suggestions outside `manuscript/` unless the user explicitly requests a direct edit.
 """
 
@@ -176,7 +186,8 @@ Return:
 - current state summary
 - risks or gaps
 - 1 to 3 recommended next actions
-- the best `/write` command to use next
+- the best canonical `/write ...` command to use next
+- if relevant, the matching Copilot prompt shortcut such as `/write-review`
 
 Do not write manuscript prose.
 """,
@@ -246,13 +257,13 @@ This is a Write project: a local-first book writing workspace where Markdown and
 ## Daily Flow
 
 ```bash
-write status
-write new chapter "Opening"
+write-book status
+write-book new chapter "Opening"
 # write manually in your editor
 /write review manuscript/draft/chapter-001-opening.md
 git add .
 git commit
-write export markdown
+write-book export markdown
 ```
 
 ## Project Layout
@@ -272,6 +283,8 @@ The human writes the manuscript. AI should plan, review, research, check continu
 
 ## Slash Command Model
 
+Canonical agent commands:
+
 - `/write help` decides what to do next.
 - `/write work` plans, brainstorms, and structures.
 - `/write review` critiques existing draft.
@@ -279,6 +292,12 @@ The human writes the manuscript. AI should plan, review, research, check continu
 - `/write check` checks continuity, canon, promises, and timeline.
 - `/write export` compiles readable outputs.
 - `/write log` summarizes Git-backed writing history.
+
+VS Code/Copilot prompt shortcuts:
+
+- `/write-help` maps to `/write help`.
+- `/write-review` maps to `/write review`.
+- `/write-check` maps to `/write check`.
 
 ## Git Journal
 
@@ -295,7 +314,7 @@ review(chapter-004): capture pacing review
 Install the helper hook:
 
 ```bash
-write install-hooks
+write-book install-hooks
 ```
 
 The hook pre-fills a structured message based on staged files. It does not call external AI APIs.
@@ -303,7 +322,7 @@ The hook pre-fills a structured message based on staged files. It does not call 
 ## Export
 
 ```bash
-write export markdown
+write-book export markdown
 ```
 
 This writes `exports/manuscript.md` from `manuscript/draft/*.md` in filename order.
@@ -535,7 +554,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         print("Initialized Git repository.")
 
     print(f"Initialized Write project at {root}")
-    print("Next: write new chapter \"Opening\"")
+    print("Next: write-book new chapter \"Opening\"")
     return 0
 
 

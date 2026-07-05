@@ -36,6 +36,14 @@ Supported commands:
 - `/write export`
 - `/write log`
 
+## VS Code/Copilot Prompt Shortcuts
+
+GitHub Copilot prompt files in `.github/prompts/` are exposed by filename, so they use hyphenated shortcuts:
+
+- `/write-help` maps to `/write help`
+- `/write-review` maps to `/write review`
+- `/write-check` maps to `/write check`
+
 ## AI Output Rules
 
 - Put AI suggestions in `suggestions/ai/`.

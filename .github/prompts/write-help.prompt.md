@@ -11,6 +11,7 @@ Return:
 - current state summary
 - risks or gaps
 - 1 to 3 recommended next actions
-- the best `/write` command to use next
+- the best canonical `/write ...` command to use next
+- if relevant, the matching Copilot prompt shortcut such as `/write-review`
 
 Do not write manuscript prose.

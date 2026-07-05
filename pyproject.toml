@@ -24,6 +24,8 @@ dependencies = []
 
 [project.scripts]
 write = "write.cli:main"
+write-book = "write.cli:main"
+writefw = "write.cli:main"
 
 [tool.setuptools.packages.find]
 include = ["write*"]
