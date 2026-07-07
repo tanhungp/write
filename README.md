@@ -191,7 +191,7 @@ write-book export markdown
 write-book export html
 ```
 
-Markdown compiles `manuscript/draft/*.md` in filename order into `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with chapter navigation, font-size controls, and dark mode. YAML front matter stays out of exported manuscripts.
+Markdown compiles `manuscript/draft/*.md` in filename order into `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with CSS-first chapter links, font-size controls, and dark mode. If JavaScript is available, it adds smoother chapter paging. YAML front matter stays out of exported manuscripts.
 
 ## Refresh Instructions
 

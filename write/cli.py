@@ -297,7 +297,7 @@ Check continuity, canon, timeline, character knowledge, object state, promises, 
 """,
     "skills/write/workflows/export.md": """# /write export
 
-Compile readable outputs into `exports/`. Supported CLI exports are Markdown and standalone HTML. The HTML reader should be self-contained and support chapter navigation, font-size controls, and dark mode. Do not require Pandoc.
+Compile readable outputs into `exports/`. Supported CLI exports are Markdown and standalone HTML. The HTML reader should be self-contained and iOS-safe: readable without JavaScript, with CSS-first chapter links, font-size controls, and dark mode, plus optional JavaScript enhancements. Do not require Pandoc.
 """,
     "skills/write/workflows/log.md": """# /write log
 
@@ -415,7 +415,7 @@ write-book export markdown
 write-book export html
 ```
 
-Markdown writes `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with chapter navigation, font-size controls, and dark mode.
+Markdown writes `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with CSS-first chapter links, font-size controls, and dark mode. If JavaScript is available, it adds smoother chapter paging.
 
 ## Refresh Instructions
 
@@ -941,9 +941,13 @@ def render_reader_html(book: dict[str, str], chapters: List[dict]) -> str:
     for display_index, chapter in enumerate(chapters):
         active = " active" if display_index == 0 else ""
         chapter_sections.append(
-            f'<article class="chapter{active}" data-chapter="{display_index}" data-path="{html.escape(chapter["path"])}">'
+            f'<article id="chapter-{display_index + 1}" class="chapter{active}" '
+            f'data-chapter="{display_index}" data-path="{html.escape(chapter["path"])}">'
             f'{chapter["html"]}</article>'
         )
+    chapter_links = "".join(
+        f'<a class="chapter-link" href="#chapter-{index + 1}">{index + 1}</a>' for index in range(chapter_count)
+    )
 
     return f"""<!doctype html>
 <html lang="en">
@@ -952,6 +956,9 @@ def render_reader_html(book: dict[str, str], chapters: List[dict]) -> str:
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{html.escape(title)}</title>
 <style>
+html {{
+  scroll-behavior: smooth;
+}}
 :root {{
   color-scheme: light;
   --bg: #f7f3eb;
@@ -962,7 +969,8 @@ def render_reader_html(book: dict[str, str], chapters: List[dict]) -> str:
   --accent: #2f6f73;
   --font-size: 20px;
 }}
-body.dark {{
+#theme-dark:checked ~ .reader-shell,
+.reader-shell.dark {{
   color-scheme: dark;
   --bg: #141615;
   --text: #eeeeea;
@@ -971,17 +979,30 @@ body.dark {{
   --border: #373c38;
   --accent: #8fc9cc;
 }}
+#font-small:checked ~ .reader-shell {{ --font-size: 18px; }}
+#font-normal:checked ~ .reader-shell {{ --font-size: 20px; }}
+#font-large:checked ~ .reader-shell {{ --font-size: 23px; }}
+#font-xl:checked ~ .reader-shell {{ --font-size: 26px; }}
 * {{ box-sizing: border-box; }}
 body {{
   margin: 0;
+}}
+.reader-shell {{
   background: var(--bg);
   color: var(--text);
   font-family: Georgia, "Times New Roman", serif;
   font-size: var(--font-size);
   line-height: 1.68;
-}}
-.reader-shell {{
   min-height: 100vh;
+}}
+.reader-options {{
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 }}
 .toolbar {{
   position: sticky;
@@ -999,7 +1020,12 @@ body {{
   font-size: 0.82rem;
   line-height: 1.2;
 }}
-button {{
+button,
+.control-label,
+.chapter-link {{
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   min-width: 2.4rem;
   min-height: 2.2rem;
   border: 1px solid var(--border);
@@ -1008,10 +1034,30 @@ button {{
   color: var(--text);
   cursor: pointer;
   font: inherit;
+  text-decoration: none;
+  padding: 0 0.55rem;
 }}
-button:hover {{ border-color: var(--accent); }}
+button:hover,
+.control-label:hover,
+.chapter-link:hover {{ border-color: var(--accent); }}
 button:disabled {{ cursor: not-allowed; opacity: 0.45; }}
 .counter {{ color: var(--muted); min-width: 8rem; text-align: center; }}
+.js-only {{ display: none; }}
+.chapter-jump {{
+  display: inline-flex;
+  gap: 0.3rem;
+  align-items: center;
+  flex-wrap: wrap;
+}}
+#theme-light:checked ~ .reader-shell label[for="theme-light"],
+#theme-dark:checked ~ .reader-shell label[for="theme-dark"],
+#font-small:checked ~ .reader-shell label[for="font-small"],
+#font-normal:checked ~ .reader-shell label[for="font-normal"],
+#font-large:checked ~ .reader-shell label[for="font-large"],
+#font-xl:checked ~ .reader-shell label[for="font-xl"] {{
+  border-color: var(--accent);
+  color: var(--accent);
+}}
 main {{
   width: min(760px, calc(100vw - 2rem));
   margin: 0 auto;
@@ -1026,9 +1072,23 @@ main {{
   font-size: 2.2em;
   line-height: 1.15;
 }}
+.noscript-note {{
+  margin: 1.25rem auto 0;
+  max-width: 34rem;
+  color: var(--muted);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.9rem;
+  line-height: 1.45;
+}}
 .byline {{ color: var(--muted); font-style: italic; }}
-.chapter {{ display: none; }}
-.chapter.active {{ display: block; }}
+.chapter {{
+  display: block;
+  scroll-margin-top: 5.5rem;
+  margin-bottom: 3rem;
+}}
+body.js-enabled .chapter {{ display: none; }}
+body.js-enabled .chapter.active {{ display: block; }}
+body.js-enabled .js-only {{ display: inline-flex; }}
 .chapter h1, .chapter h2, .chapter h3 {{
   line-height: 1.2;
   margin: 2rem 0 1rem;
@@ -1047,28 +1107,40 @@ main {{
 </style>
 </head>
 <body>
+<input class="reader-options" type="radio" name="theme" id="theme-light" checked>
+<input class="reader-options" type="radio" name="theme" id="theme-dark">
+<input class="reader-options" type="radio" name="font-size" id="font-small">
+<input class="reader-options" type="radio" name="font-size" id="font-normal" checked>
+<input class="reader-options" type="radio" name="font-size" id="font-large">
+<input class="reader-options" type="radio" name="font-size" id="font-xl">
 <div class="reader-shell">
   <nav class="toolbar" aria-label="Reader controls">
-    <button id="prevChapter" type="button" title="Previous chapter">Prev</button>
-    <span class="counter" id="chapterCounter">Chapter 0 of {chapter_count}</span>
-    <button id="nextChapter" type="button" title="Next chapter">Next</button>
-    <button id="smallerText" type="button" title="Smaller text">A-</button>
-    <button id="largerText" type="button" title="Larger text">A+</button>
-    <button id="themeToggle" type="button" title="Toggle dark mode">Dark</button>
+    <button class="js-only" id="prevChapter" type="button" title="Previous chapter">Prev</button>
+    <span class="counter js-only" id="chapterCounter">Chapter 0 of {chapter_count}</span>
+    <button class="js-only" id="nextChapter" type="button" title="Next chapter">Next</button>
+    <span class="chapter-jump" aria-label="Chapter links">{chapter_links}</span>
+    <label class="control-label" for="font-small" title="Small text">A-</label>
+    <label class="control-label" for="font-normal" title="Normal text">A</label>
+    <label class="control-label" for="font-large" title="Large text">A+</label>
+    <label class="control-label" for="font-xl" title="Extra large text">A++</label>
+    <label class="control-label" for="theme-light" title="Light mode">Light</label>
+    <label class="control-label" for="theme-dark" title="Dark mode">Dark</label>
+    <button class="js-only" id="themeToggle" type="button" title="Toggle dark mode">Dark</button>
   </nav>
   <main>
     <section class="title-page">
       <h1>{html.escape(title)}</h1>
       {f'<div class="byline">By {html.escape(author)}</div>' if author else ''}
+      <noscript><p class="noscript-note">JavaScript is off or unavailable. The full manuscript remains readable, and the chapter links, font controls, and theme controls use plain HTML and CSS.</p></noscript>
     </section>
     {''.join(chapter_sections)}
   </main>
 </div>
 <script>
 (function () {{
+  document.body.classList.add('js-enabled');
   var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter'));
   var current = 0;
-  var fontSize = 20;
   var counter = document.getElementById('chapterCounter');
   var prev = document.getElementById('prevChapter');
   var next = document.getElementById('nextChapter');
@@ -1093,17 +1165,15 @@ main {{
 
   prev.addEventListener('click', function () {{ show(current - 1); }});
   next.addEventListener('click', function () {{ show(current + 1); }});
-  document.getElementById('smallerText').addEventListener('click', function () {{
-    fontSize = Math.max(16, fontSize - 2);
-    document.documentElement.style.setProperty('--font-size', fontSize + 'px');
-  }});
-  document.getElementById('largerText').addEventListener('click', function () {{
-    fontSize = Math.min(30, fontSize + 2);
-    document.documentElement.style.setProperty('--font-size', fontSize + 'px');
+  Array.prototype.slice.call(document.querySelectorAll('.chapter-link')).forEach(function (link, index) {{
+    link.addEventListener('click', function (event) {{
+      event.preventDefault();
+      show(index);
+    }});
   }});
   theme.addEventListener('click', function () {{
-    document.body.classList.toggle('dark');
-    theme.textContent = document.body.classList.contains('dark') ? 'Light' : 'Dark';
+    document.querySelector('.reader-shell').classList.toggle('dark');
+    theme.textContent = document.querySelector('.reader-shell').classList.contains('dark') ? 'Light' : 'Dark';
   }});
   document.addEventListener('keydown', function (event) {{
     if (event.key === 'ArrowLeft') show(current - 1);
