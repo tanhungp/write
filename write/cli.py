@@ -4,8 +4,8 @@ import argparse
 import datetime as dt
 import glob
 import hashlib
+import html
 import json
-import os
 import re
 import shutil
 import sqlite3
@@ -100,11 +100,25 @@ GitHub Copilot prompt files in `.github/prompts/` are exposed by filename, so th
 
 - Put AI suggestions in `suggestions/ai/`.
 - Put reviews in `reviews/`.
+- Reviews must include YAML frontmatter with `status: open`, `addressed`, `superseded`, or `archived`.
+- Treat `open` reviews as actionable. Skip `addressed`, `superseded`, and `archived` reviews unless the user asks to inspect review history.
 - Put research notes in `research/`.
 - Do not silently create canon.
 - Mark uncertain ideas as proposed.
 - Ask before turning a proposal into canon.
 - Prefer questions, options, and critique over ghostwriting.
+
+## Recommended Workflow
+
+1. Fill `book.yaml`.
+2. Capture premise and canon in `story/`.
+3. Create or update draft chapters in `manuscript/draft/`.
+4. Ask for `/write review` or Copilot `/write-review`.
+5. Save reviews in `reviews/` with review frontmatter.
+6. Revise the manuscript.
+7. Mark handled reviews as `status: addressed`.
+8. Commit with a Git journal message.
+9. Export Markdown or HTML.
 
 ## Git Journal Rules
 
@@ -181,6 +195,7 @@ Read:
 - `journal/`
 - recent Git history
 - `manuscript/draft/`
+- open `reviews/` items (`status: open`)
 
 Return:
 - current state summary
@@ -192,6 +207,22 @@ Return:
 Do not write manuscript prose.
 """,
     ".github/prompts/write-review.prompt.md": """Review the selected manuscript file according to the Write skill.
+
+If writing the review into `reviews/`, start with YAML frontmatter:
+
+```yaml
+---
+id: review-chapter-001-YYYY-MM-DD
+target: manuscript/draft/chapter-001.md
+target_id: chapter-001
+review_type: developmental
+status: open
+created_at: YYYY-MM-DD
+addressed_at:
+supersedes:
+reviewer: ai
+---
+```
 
 Focus on:
 - what works
@@ -221,7 +252,7 @@ Do not edit manuscript files.
 WORKFLOWS = {
     "skills/write/workflows/help.md": """# /write help
 
-Inspect `book.yaml`, `story/`, `journal/`, `manuscript/`, `reviews/`, `suggestions/`, and recent Git history. Summarize state, name risks, and recommend 1 to 3 next actions. Do not write manuscript prose.
+Inspect `book.yaml`, `story/`, `journal/`, `manuscript/`, open `reviews/` items, `suggestions/`, and recent Git history. Summarize state, name risks, and recommend 1 to 3 next actions. Treat `addressed`, `superseded`, and `archived` reviews as history, not active work. Do not write manuscript prose.
 """,
     "skills/write/workflows/work.md": """# /write work
 
@@ -230,6 +261,31 @@ Use for planning, brainstorming, structure, scene cards, character work, theme w
     "skills/write/workflows/review.md": """# /write review
 
 Critique existing writing. Cover what works, unclear areas, continuity risks, motivation, emotional turn, pacing, line-level notes, author questions, and a revision plan. Output to `reviews/` or display it.
+
+When creating a review file, include YAML frontmatter:
+
+```yaml
+---
+id: review-chapter-001-YYYY-MM-DD
+target: manuscript/draft/chapter-001.md
+target_id: chapter-001
+review_type: developmental
+status: open
+created_at: YYYY-MM-DD
+addressed_at:
+supersedes:
+reviewer: ai
+---
+```
+
+Review statuses:
+
+- `open`: actionable review still needs attention.
+- `addressed`: useful parts have been handled.
+- `superseded`: a newer review replaces it.
+- `archived`: kept for history, not relevant to current work.
+
+When deciding what to do next, treat only `open` reviews as actionable unless the user asks to inspect review history.
 """,
     "skills/write/workflows/research.md": """# /write research
 
@@ -241,7 +297,7 @@ Check continuity, canon, timeline, character knowledge, object state, promises, 
 """,
     "skills/write/workflows/export.md": """# /write export
 
-Compile readable outputs into `exports/`. MVP targets are Markdown manuscript, plain text manuscript, chapter bundle, and beta reader pack. Do not require Pandoc.
+Compile readable outputs into `exports/`. Supported CLI exports are Markdown and standalone HTML. The HTML reader should be self-contained and support chapter navigation, font-size controls, and dark mode. Do not require Pandoc.
 """,
     "skills/write/workflows/log.md": """# /write log
 
@@ -261,9 +317,10 @@ write-book status
 write-book new chapter "Opening"
 # write manually in your editor
 /write review manuscript/draft/chapter-001-opening.md
+# revise, then mark useful review files as status: addressed
 git add .
 git commit
-write-book export markdown
+write-book export html
 ```
 
 ## Project Layout
@@ -299,6 +356,38 @@ VS Code/Copilot prompt shortcuts:
 - `/write-review` maps to `/write review`.
 - `/write-check` maps to `/write check`.
 
+## Recommended Workflow
+
+1. Fill `book.yaml`.
+2. Capture premise and canon in `story/`.
+3. Create or update draft chapters in `manuscript/draft/`.
+4. Ask for `/write review` or Copilot `/write-review`.
+5. Save reviews in `reviews/` with review frontmatter.
+6. Revise the manuscript.
+7. Mark handled reviews as `status: addressed`.
+8. Commit with a Git journal message.
+9. Export Markdown or HTML.
+
+## Review Lifecycle
+
+Reviews use YAML frontmatter as the source of truth:
+
+```yaml
+---
+id: review-chapter-001-YYYY-MM-DD
+target: manuscript/draft/chapter-001.md
+target_id: chapter-001
+review_type: developmental
+status: open
+created_at: YYYY-MM-DD
+addressed_at:
+supersedes:
+reviewer: ai
+---
+```
+
+Use `open` for actionable reviews, `addressed` after revision, `superseded` when a newer review replaces it, and `archived` for history.
+
 ## Git Journal
 
 Use structured commit messages:
@@ -323,9 +412,20 @@ The hook pre-fills a structured message based on staged files. It does not call 
 
 ```bash
 write-book export markdown
+write-book export html
 ```
 
-This writes `exports/manuscript.md` from `manuscript/draft/*.md` in filename order.
+Markdown writes `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with chapter navigation, font-size controls, and dark mode.
+
+## Refresh Instructions
+
+After upgrading Write, refresh generated instruction files safely:
+
+```bash
+write-book refresh-instructions
+```
+
+Existing edited files are not overwritten. Write creates `.new` sidecar files when a managed file differs.
 """
 
 
@@ -483,6 +583,27 @@ DIRECTORIES = [
     ".github/prompts",
 ]
 
+REFRESH_MANAGED_FILES = [
+    "README.md",
+    "skills/write/SKILL.md",
+    "skills/write/workflows/help.md",
+    "skills/write/workflows/work.md",
+    "skills/write/workflows/review.md",
+    "skills/write/workflows/research.md",
+    "skills/write/workflows/check.md",
+    "skills/write/workflows/export.md",
+    "skills/write/workflows/log.md",
+    "AGENTS.md",
+    "CLAUDE.md",
+    ".github/copilot-instructions.md",
+    ".github/prompts/write-help.prompt.md",
+    ".github/prompts/write-review.prompt.md",
+    ".github/prompts/write-check.prompt.md",
+    ".write/hooks/prepare-commit-msg",
+]
+
+REVIEW_STATUSES = {"open", "addressed", "superseded", "archived"}
+
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
@@ -519,7 +640,7 @@ def build_parser() -> argparse.ArgumentParser:
     wc_p.set_defaults(func=cmd_wordcount)
 
     export_p = sub.add_parser("export", help="Compile outputs.")
-    export_p.add_argument("target", choices=["markdown"])
+    export_p.add_argument("target", choices=["markdown", "html"])
     export_p.set_defaults(func=cmd_export)
 
     log_p = sub.add_parser("log", help="Summarize Git writing history.")
@@ -532,6 +653,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     index_p = sub.add_parser("index", help="Build the rebuildable SQLite document index.")
     index_p.set_defaults(func=cmd_index)
+
+    refresh_p = sub.add_parser("refresh-instructions", help="Safely refresh generated Write instruction files.")
+    refresh_p.set_defaults(func=cmd_refresh_instructions)
 
     return parser
 
@@ -567,7 +691,8 @@ def cmd_status(args: argparse.Namespace) -> int:
     open_questions = count_open_questions(root / "journal/open-questions.md") + count_open_questions(
         root / "story/open-questions.md"
     )
-    review_count = len(list((root / "reviews").glob("*.md"))) if (root / "reviews").exists() else 0
+    review_counts = count_reviews_by_status(root / "reviews")
+    review_count = sum(review_counts.values())
     dirty = git_output(["git", "status", "--short"], cwd=root)
     dirty_count = len([line for line in dirty.splitlines() if line.strip()])
 
@@ -577,6 +702,9 @@ def cmd_status(args: argparse.Namespace) -> int:
     print(f"Latest commit: {latest}")
     print(f"Open questions: {open_questions}")
     print(f"Review files: {review_count}")
+    print(f"Open reviews: {review_counts['open']}")
+    print(f"Addressed reviews: {review_counts['addressed']}")
+    print(f"Superseded/archived reviews: {review_counts['superseded'] + review_counts['archived']}")
     print(f"Uncommitted changes: {dirty_count}")
     return 0
 
@@ -605,28 +733,86 @@ def cmd_wordcount(args: argparse.Namespace) -> int:
 
 
 def cmd_export(args: argparse.Namespace) -> int:
-    if args.target != "markdown":
-        raise WriteError(f"unsupported export target: {args.target}")
-    root = Path.cwd()
+    if args.target == "markdown":
+        return export_markdown(Path.cwd())
+    if args.target == "html":
+        return export_html(Path.cwd())
+    raise WriteError(f"unsupported export target: {args.target}")
+
+
+def export_markdown(root: Path) -> int:
     book = read_book_yaml(root / "book.yaml")
     export_dir = root / "exports"
     export_dir.mkdir(parents=True, exist_ok=True)
     output = export_dir / "manuscript.md"
-    chapters = sorted(glob.glob(str(root / "manuscript/draft/*.md")))
+    chapters = chapter_paths(root, book)
 
     lines = [f"# {book.get('title', 'Untitled Book')}", ""]
     if book.get("author"):
         lines.extend([f"By {book['author']}", ""])
     lines.extend(["---", ""])
 
-    for chapter in chapters:
-        path = Path(chapter)
+    for path in chapters:
         body = strip_front_matter(path.read_text(encoding="utf-8")).strip()
         if body:
             lines.extend([body, "", "---", ""])
 
     output.write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
     print(f"Exported {output.relative_to(root)}")
+    return 0
+
+
+def export_html(root: Path) -> int:
+    book = read_book_yaml(root / "book.yaml")
+    export_dir = root / "exports"
+    export_dir.mkdir(parents=True, exist_ok=True)
+    output = export_dir / "manuscript.html"
+    chapters = []
+    for index, path in enumerate(chapter_paths(root, book)):
+        markdown = strip_front_matter(path.read_text(encoding="utf-8")).strip()
+        if not markdown:
+            continue
+        chapters.append(
+            {
+                "index": index,
+                "path": path.relative_to(root).as_posix(),
+                "html": markdown_to_html(markdown),
+            }
+        )
+    output.write_text(render_reader_html(book, chapters), encoding="utf-8")
+    print(f"Exported {output.relative_to(root)}")
+    return 0
+
+
+def cmd_refresh_instructions(args: argparse.Namespace) -> int:
+    root = Path.cwd()
+    created = 0
+    unchanged = 0
+    sidecars = 0
+    for relative in REFRESH_MANAGED_FILES:
+        if relative not in STARTER_FILES:
+            continue
+        target = root / relative
+        content = STARTER_FILES[relative]
+        if not target.exists():
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(content, encoding="utf-8")
+            if relative == ".write/hooks/prepare-commit-msg":
+                make_executable(target)
+            created += 1
+            print(f"created {relative}")
+            continue
+        current = target.read_text(encoding="utf-8")
+        if current == content:
+            unchanged += 1
+            continue
+        sidecar = next_sidecar_path(target)
+        sidecar.write_text(content, encoding="utf-8")
+        if relative == ".write/hooks/prepare-commit-msg":
+            make_executable(sidecar)
+        sidecars += 1
+        print(f"wrote {sidecar.relative_to(root)}")
+    print(f"Refresh complete: {created} created, {sidecars} sidecar updates, {unchanged} unchanged.")
     return 0
 
 
@@ -742,6 +928,268 @@ def cmd_index(args: argparse.Namespace) -> int:
     return 0
 
 
+def chapter_paths(root: Path, book: dict[str, str]) -> List[Path]:
+    chapter_glob = book.get("export.chapter_glob") or book.get("chapter_glob") or "manuscript/draft/*.md"
+    return [Path(path) for path in sorted(glob.glob(str(root / chapter_glob)))]
+
+
+def render_reader_html(book: dict[str, str], chapters: List[dict]) -> str:
+    title = book.get("title", "Untitled Book") or "Untitled Book"
+    author = book.get("author", "")
+    chapter_count = len(chapters)
+    chapter_sections = []
+    for display_index, chapter in enumerate(chapters):
+        active = " active" if display_index == 0 else ""
+        chapter_sections.append(
+            f'<article class="chapter{active}" data-chapter="{display_index}" data-path="{html.escape(chapter["path"])}">'
+            f'{chapter["html"]}</article>'
+        )
+
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{html.escape(title)}</title>
+<style>
+:root {{
+  color-scheme: light;
+  --bg: #f7f3eb;
+  --text: #1f2522;
+  --muted: #66706b;
+  --panel: #fffaf2;
+  --border: #d8d0c4;
+  --accent: #2f6f73;
+  --font-size: 20px;
+}}
+body.dark {{
+  color-scheme: dark;
+  --bg: #141615;
+  --text: #eeeeea;
+  --muted: #a7aca7;
+  --panel: #1f2220;
+  --border: #373c38;
+  --accent: #8fc9cc;
+}}
+* {{ box-sizing: border-box; }}
+body {{
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: Georgia, "Times New Roman", serif;
+  font-size: var(--font-size);
+  line-height: 1.68;
+}}
+.reader-shell {{
+  min-height: 100vh;
+}}
+.toolbar {{
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  padding: 0.65rem;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 0.82rem;
+  line-height: 1.2;
+}}
+button {{
+  min-width: 2.4rem;
+  min-height: 2.2rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  cursor: pointer;
+  font: inherit;
+}}
+button:hover {{ border-color: var(--accent); }}
+button:disabled {{ cursor: not-allowed; opacity: 0.45; }}
+.counter {{ color: var(--muted); min-width: 8rem; text-align: center; }}
+main {{
+  width: min(760px, calc(100vw - 2rem));
+  margin: 0 auto;
+  padding: 3rem 0 5rem;
+}}
+.title-page {{
+  margin-bottom: 3rem;
+  text-align: center;
+}}
+.title-page h1 {{
+  margin: 0 0 0.6rem;
+  font-size: 2.2em;
+  line-height: 1.15;
+}}
+.byline {{ color: var(--muted); font-style: italic; }}
+.chapter {{ display: none; }}
+.chapter.active {{ display: block; }}
+.chapter h1, .chapter h2, .chapter h3 {{
+  line-height: 1.2;
+  margin: 2rem 0 1rem;
+}}
+.chapter p {{ margin: 0 0 1.05rem; }}
+.chapter hr {{
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 2rem 0;
+}}
+@media (max-width: 640px) {{
+  body {{ font-size: calc(var(--font-size) - 2px); }}
+  main {{ width: min(100vw - 1.25rem, 760px); padding-top: 2rem; }}
+  .counter {{ order: 2; width: 100%; }}
+}}
+</style>
+</head>
+<body>
+<div class="reader-shell">
+  <nav class="toolbar" aria-label="Reader controls">
+    <button id="prevChapter" type="button" title="Previous chapter">Prev</button>
+    <span class="counter" id="chapterCounter">Chapter 0 of {chapter_count}</span>
+    <button id="nextChapter" type="button" title="Next chapter">Next</button>
+    <button id="smallerText" type="button" title="Smaller text">A-</button>
+    <button id="largerText" type="button" title="Larger text">A+</button>
+    <button id="themeToggle" type="button" title="Toggle dark mode">Dark</button>
+  </nav>
+  <main>
+    <section class="title-page">
+      <h1>{html.escape(title)}</h1>
+      {f'<div class="byline">By {html.escape(author)}</div>' if author else ''}
+    </section>
+    {''.join(chapter_sections)}
+  </main>
+</div>
+<script>
+(function () {{
+  var chapters = Array.prototype.slice.call(document.querySelectorAll('.chapter'));
+  var current = 0;
+  var fontSize = 20;
+  var counter = document.getElementById('chapterCounter');
+  var prev = document.getElementById('prevChapter');
+  var next = document.getElementById('nextChapter');
+  var theme = document.getElementById('themeToggle');
+
+  function show(index) {{
+    if (!chapters.length) {{
+      counter.textContent = 'No chapters';
+      prev.disabled = true;
+      next.disabled = true;
+      return;
+    }}
+    current = Math.max(0, Math.min(index, chapters.length - 1));
+    chapters.forEach(function (chapter, chapterIndex) {{
+      chapter.classList.toggle('active', chapterIndex === current);
+    }});
+    counter.textContent = 'Chapter ' + (current + 1) + ' of ' + chapters.length;
+    prev.disabled = current === 0;
+    next.disabled = current === chapters.length - 1;
+    window.scrollTo({{ top: 0, behavior: 'smooth' }});
+  }}
+
+  prev.addEventListener('click', function () {{ show(current - 1); }});
+  next.addEventListener('click', function () {{ show(current + 1); }});
+  document.getElementById('smallerText').addEventListener('click', function () {{
+    fontSize = Math.max(16, fontSize - 2);
+    document.documentElement.style.setProperty('--font-size', fontSize + 'px');
+  }});
+  document.getElementById('largerText').addEventListener('click', function () {{
+    fontSize = Math.min(30, fontSize + 2);
+    document.documentElement.style.setProperty('--font-size', fontSize + 'px');
+  }});
+  theme.addEventListener('click', function () {{
+    document.body.classList.toggle('dark');
+    theme.textContent = document.body.classList.contains('dark') ? 'Light' : 'Dark';
+  }});
+  document.addEventListener('keydown', function (event) {{
+    if (event.key === 'ArrowLeft') show(current - 1);
+    if (event.key === 'ArrowRight') show(current + 1);
+  }});
+  show(0);
+}}());
+</script>
+</body>
+</html>
+"""
+
+
+def markdown_to_html(markdown: str) -> str:
+    blocks = re.split(r"\n\s*\n", markdown.strip())
+    rendered = []
+    for block in blocks:
+        lines = block.strip().splitlines()
+        if not lines:
+            continue
+        first = lines[0].strip()
+        if re.fullmatch(r"-{3,}", first):
+            rendered.append("<hr>")
+            continue
+        heading = re.match(r"^(#{1,6})\s+(.+)$", first)
+        if heading and len(lines) == 1:
+            level = len(heading.group(1))
+            rendered.append(f"<h{level}>{render_inline_markdown(heading.group(2))}</h{level}>")
+            continue
+        if all(line.strip().startswith("- ") for line in lines):
+            items = [f"<li>{render_inline_markdown(line.strip()[2:])}</li>" for line in lines]
+            rendered.append("<ul>" + "".join(items) + "</ul>")
+            continue
+        paragraph = " ".join(line.strip() for line in lines)
+        rendered.append(f"<p>{render_inline_markdown(paragraph)}</p>")
+    return "\n".join(rendered)
+
+
+def render_inline_markdown(text: str) -> str:
+    escaped = html.escape(text)
+    escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
+    escaped = re.sub(r"\*\*([^*]+)\*\*", r"<strong>\1</strong>", escaped)
+    escaped = re.sub(r"\*([^*]+)\*", r"<em>\1</em>", escaped)
+    return escaped
+
+
+def count_reviews_by_status(reviews_dir: Path) -> dict:
+    counts = {"open": 0, "addressed": 0, "superseded": 0, "archived": 0}
+    if not reviews_dir.exists():
+        return counts
+    for path in reviews_dir.glob("*.md"):
+        frontmatter = read_front_matter(path.read_text(encoding="utf-8"))
+        status = frontmatter.get("status", "open").strip().lower() or "open"
+        if status not in REVIEW_STATUSES:
+            status = "open"
+        counts[status] += 1
+    return counts
+
+
+def read_front_matter(text: str) -> dict:
+    if not (text.startswith("---\n") or text.startswith("---\r\n")):
+        return {}
+    match = re.match(r"^---\r?\n(.*?)\r?\n---\r?\n", text, flags=re.DOTALL)
+    if not match:
+        return {}
+    data = {}
+    for line in match.group(1).splitlines():
+        if not line.strip() or line.lstrip().startswith("#") or ":" not in line:
+            continue
+        key, value = line.split(":", 1)
+        data[key.strip()] = value.strip().strip('"').strip("'")
+    return data
+
+
+def next_sidecar_path(path: Path) -> Path:
+    candidate = path.with_name(path.name + ".new")
+    if not candidate.exists():
+        return candidate
+    counter = 2
+    while True:
+        candidate = path.with_name(f"{path.name}.new.{counter}")
+        if not candidate.exists():
+            return candidate
+        counter += 1
+
+
 def create_chapter(root: Path, title: str) -> Path:
     draft_dir = root / "manuscript/draft"
     draft_dir.mkdir(parents=True, exist_ok=True)
@@ -809,11 +1257,20 @@ def read_book_yaml(path: Path) -> dict[str, str]:
     data: dict[str, str] = {}
     if not path.exists():
         return data
+    current_section = ""
     for line in path.read_text(encoding="utf-8").splitlines():
-        if not line or line.startswith(" ") or line.startswith("#") or ":" not in line:
+        if not line or line.lstrip().startswith("#") or ":" not in line:
             continue
+        indent = len(line) - len(line.lstrip(" "))
         key, value = line.split(":", 1)
-        data[key.strip()] = value.strip().strip('"').strip("'")
+        key = key.strip()
+        value = value.strip().strip('"').strip("'")
+        if indent == 0:
+            current_section = key if not value else ""
+            if value:
+                data[key] = value
+        elif current_section and value:
+            data[f"{current_section}.{key}"] = value
     return data
 
 

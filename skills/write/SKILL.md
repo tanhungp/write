@@ -48,11 +48,25 @@ GitHub Copilot prompt files in `.github/prompts/` are exposed by filename, so th
 
 - Put AI suggestions in `suggestions/ai/`.
 - Put reviews in `reviews/`.
+- Reviews must include YAML frontmatter with `status: open`, `addressed`, `superseded`, or `archived`.
+- Treat `open` reviews as actionable. Skip `addressed`, `superseded`, and `archived` reviews unless the user asks to inspect review history.
 - Put research notes in `research/`.
 - Do not silently create canon.
 - Mark uncertain ideas as proposed.
 - Ask before turning a proposal into canon.
 - Prefer questions, options, and critique over ghostwriting.
+
+## Recommended Workflow
+
+1. Fill `book.yaml`.
+2. Capture premise and canon in `story/`.
+3. Create or update draft chapters in `manuscript/draft/`.
+4. Ask for `/write review` or Copilot `/write-review`.
+5. Save reviews in `reviews/` with review frontmatter.
+6. Revise the manuscript.
+7. Mark handled reviews as `status: addressed`.
+8. Commit with a Git journal message.
+9. Export Markdown or HTML.
 
 ## Git Journal Rules
 

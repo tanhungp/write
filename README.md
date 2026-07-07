@@ -58,9 +58,10 @@ Then write manually in VSCode or another editor:
 ```bash
 # edit manuscript/draft/chapter-001-opening.md
 /write review manuscript/draft/chapter-001-opening.md
+# revise, then mark useful review files as status: addressed
 git add .
 git commit
-write-book export markdown
+write-book export html
 ```
 
 If the `write` command is not installed, run the same commands through Python:
@@ -68,7 +69,7 @@ If the `write` command is not installed, run the same commands through Python:
 ```bash
 python -m write init
 python -m write new chapter "Opening"
-python -m write export markdown
+python -m write export html
 ```
 
 ## Folder Structure
@@ -94,6 +95,38 @@ CLAUDE.md
 ```
 
 The generated `skills/write/SKILL.md` is the canonical instruction file for AI agents. `AGENTS.md`, `CLAUDE.md`, and `.github/copilot-instructions.md` are adapters that point agents back to that skill.
+
+## Recommended Workflow
+
+1. Fill `book.yaml`.
+2. Capture premise and canon in `story/`.
+3. Create or update draft chapters in `manuscript/draft/`.
+4. Ask for `/write review` or Copilot `/write-review`.
+5. Save reviews in `reviews/` with review frontmatter.
+6. Revise the manuscript.
+7. Mark handled reviews as `status: addressed`.
+8. Commit with a Git journal message.
+9. Export Markdown or HTML.
+
+## Review Lifecycle
+
+Reviews use YAML frontmatter as the source of truth:
+
+```yaml
+---
+id: review-chapter-001-YYYY-MM-DD
+target: manuscript/draft/chapter-001.md
+target_id: chapter-001
+review_type: developmental
+status: open
+created_at: YYYY-MM-DD
+addressed_at:
+supersedes:
+reviewer: ai
+---
+```
+
+Use `open` for actionable reviews, `addressed` after revision, `superseded` when a newer review replaces it, and `archived` for history.
 
 ## Slash Command Model
 
@@ -124,9 +157,11 @@ write-book status
 write-book new chapter "Chapter Title"
 write-book wordcount
 write-book export markdown
+write-book export html
 write-book log
 write-book install-hooks
 write-book index
+write-book refresh-instructions
 ```
 
 ## Git As Journal
@@ -153,9 +188,20 @@ It installs `.git/hooks/prepare-commit-msg` from `.write/hooks/prepare-commit-ms
 
 ```bash
 write-book export markdown
+write-book export html
 ```
 
-This compiles `manuscript/draft/*.md` in filename order into `exports/manuscript.md`, with a title page from `book.yaml`. YAML front matter stays out of the exported manuscript.
+Markdown compiles `manuscript/draft/*.md` in filename order into `exports/manuscript.md`. HTML writes a standalone `exports/manuscript.html` reader with chapter navigation, font-size controls, and dark mode. YAML front matter stays out of exported manuscripts.
+
+## Refresh Instructions
+
+After upgrading Write, refresh generated instruction files safely:
+
+```bash
+write-book refresh-instructions
+```
+
+Existing edited files are not overwritten. Write creates `.new` sidecar files when a managed file differs.
 
 ## AI Authorship Policy
 

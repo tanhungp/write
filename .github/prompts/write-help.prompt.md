@@ -6,6 +6,7 @@ Read:
 - `journal/`
 - recent Git history
 - `manuscript/draft/`
+- open `reviews/` items (`status: open`)
 
 Return:
 - current state summary
